@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3a3a3a">
+    <meta name="description" content="Monosashi Range Finder - 距離測定アプリ">
+    <title>Monosashi Range Finder v1.0</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Monosashi Range Finder v1.0</h1>
+        </header>
+
+        <main class="v13-layout">
+            <!-- エラーメッセージ -->
+            <div class="error-message" id="errorMessage" style="display: none;">
+                <span class="error-icon">⚠️</span>
+                <span class="error-text" id="errorText"></span>
+            </div>
+
+            <!-- 推定距離（メイン表示） -->
+            <div class="main-distance">
+                <label>推定距離</label>
+                <div class="distance-value"><span id="estimatedDistance">---</span><span class="unit">m</span></div>
+            </div>
+
+            <!-- MAX/MIN -->
+            <div class="range-limits">
+                <div class="limit-box max-box">
+                    <span class="limit-label">MAX</span>
+                    <span class="limit-value"><span id="maxCorrectionPos">---</span>m</span>
+                </div>
+                <div class="limit-box min-box">
+                    <span class="limit-label">MIN</span>
+                    <span class="limit-value"><span id="maxCorrectionNeg">---</span>m</span>
+                </div>
+            </div>
+
+            <!-- 限界精度・視角度 -->
+            <div class="metrics-row">
+                <div class="metric-box">
+                    <div class="metric-label">限界精度</div>
+                    <div class="metric-value" id="errorRange">---</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">視角度</div>
+                    <div class="metric-value"><span id="viewAngle">---</span>°</div>
+                </div>
+            </div>
+
+            <!-- 測角度（入力） -->
+            <div class="input-box">
+                <div class="input-header">
+                    <label>測角度(mm)</label>
+                    <button class="reset-button" id="resetMeasuredAngle" title="入力値をクリア">✕</button>
+                </div>
+                <input type="number" id="measuredAngle" step="0.1" placeholder="mm">
+            </div>
+
+            <!-- 目標寸法（入力） -->
+            <div class="input-box">
+                <div class="input-header">
+                    <label>目標寸法(m)</label>
+                    <button class="reset-button" id="resetTargetSize" title="入力値をクリア">✕</button>
+                </div>
+                <input type="number" id="targetSize" step="0.1" placeholder="m">
+            </div>
+
+            <!-- 詳細設定（折りたたみ） -->
+            <div class="detailed-settings">
+                <div class="settings-header" id="settingsToggle">
+                    <span class="toggle-icon" id="toggleIcon">▶</span>
+                    <span class="settings-title">詳細設定</span>
+                </div>
+                <div class="settings-content" id="settingsContent">
+                    <!-- パラメータ -->
+                    <div class="parameters-section">
+                        <div class="section-title">パラメータ</div>
+                        <div class="setting-item">
+                            <label>予想角度誤差(mm)</label>
+                            <input type="number" id="angleError" step="0.1" value="1" placeholder="mm">
+                        </div>
+                        <div class="setting-item">
+                            <label>予想寸法誤差(%)</label>
+                            <input type="number" id="sizeError" step="1" value="10" placeholder="%">
+                        </div>
+                        <div class="setting-item">
+                            <label>視角度(1mm=X°)</label>
+                            <input type="number" id="calibration" step="0.0001" value="0.0875" placeholder="°">
+                        </div>
+                    </div>
+
+                    <!-- キャリブレーション -->
+                    <div class="calibration-section">
+                        <div class="section-title">キャリブレーション</div>
+                        <div class="setting-item">
+                            <label>既知の距離(m)</label>
+                            <input type="number" id="knownDistance" step="0.1" placeholder="m">
+                        </div>
+                        <div class="setting-item">
+                            <label>目標の寸法(m)</label>
+                            <input type="number" id="knownSize" step="0.1" placeholder="m">
+                        </div>
+                        <div class="setting-item">
+                            <label>定規での測定値(mm)</label>
+                            <input type="number" id="measuredMm" step="0.1" placeholder="mm">
+                        </div>
+                        <button class="calibration-button" id="calibrateButton">計算して保存</button>
+                        <button class="calibration-button secondary" id="saveCurrentButton">現在の視角度を保存</button>
+                        
+                        <!-- 視角度リスト -->
+                        <div class="angle-list-toggle" id="angleListToggle">
+                            <span class="toggle-icon-small" id="angleListIcon">▶</span>
+                            <span>視角度リスト</span>
+                        </div>
+                        <div class="angle-list-content" id="angleListContent">
+                            <!-- JavaScriptで動的に生成 -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+
+        <!-- オフライン状態表示 -->
+        <div class="offline-indicator" id="offlineIndicator">
+            📶 オフライン
+        </div>
+    </div>
+
+    <script src="app.js?v=1.3.3"></script>
+    <script>
+        // Service Worker登録
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('Service Worker registered:', registration);
+                        // 更新チェック
+                        registration.update();
+                    })
+                    .catch(error => {
+                        console.log('Service Worker registration failed:', error);
+                    });
+                
+                // 既存のService Workerを強制更新
+                navigator.serviceWorker.getRegistrations().then(registrations => {
+                    registrations.forEach(registration => {
+                        registration.update();
+                    });
+                });
+            });
+        }
+
+        // オフライン状態の表示
+        window.addEventListener('online', () => {
+            document.getElementById('offlineIndicator').style.display = 'none';
+        });
+        
+        window.addEventListener('offline', () => {
+            document.getElementById('offlineIndicator').style.display = 'block';
+        });
+
+        // 初期状態の確認
+        if (!navigator.onLine) {
+            document.getElementById('offlineIndicator').style.display = 'block';
+        }
+
+        // 詳細設定の開閉
+        document.getElementById('settingsToggle').addEventListener('click', () => {
+            const content = document.getElementById('settingsContent');
+            const icon = document.getElementById('toggleIcon');
+            
+            if (content.style.display === 'none' || content.style.display === '') {
+                content.style.display = 'block';
+                icon.textContent = '▼';
+            } else {
+                content.style.display = 'none';
+                icon.textContent = '▶';
+            }
+        });
+
+        // 初期状態は閉じておく
+        document.getElementById('settingsContent').style.display = 'none';
+
+        // Service Workerからのメッセージを受信
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', event => {
+                if (event.data && event.data.type === 'CACHE_UPDATED') {
+                    console.log('Cache updated, reloading page...');
+                    // キャッシュ更新後、ページをリロード
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
+

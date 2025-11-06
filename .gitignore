@@ -1,0 +1,31 @@
+# 不要なファイルをGitから除外
+
+# Excelファイル
+*.xlsx
+
+# 設計書
+設計書.txt
+
+# バッチファイル
+*.bat
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# エディタ
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ログファイル
+*.log
+
+# 一時ファイル
+*.tmp
+
